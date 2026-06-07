@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>мся музик</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            background: #1a0000; color: white; font-family: Arial; 
+            height: 100vh; overflow: hidden;
+        }
+        
+        /* Экран списка */
+        .screen { display: none; height: 100vh; flex-direction: column; }
+        .screen.active { display: flex; }
+        
+        #listScreen { background: #0d0000; }
+        .list-header {
+            background: #1a0000; padding: 20px; text-align: center;
+            border-bottom: 2px solid #ff0000;
+        }
+        .list-header h1 { color: #ff0000; font-size: 28px; }
+        .list-header p { color: #888; font-size: 12px; margin-top: 5px; }
+        
+        .track-list { flex: 1; overflow-y: auto; padding: 10px; }
+        .track-item {
+            display: flex; align-items: center; padding: 15px; margin: 5px 0;
+            background: #200000; border: 1px solid #330000;
+            border-radius: 10px; cursor: pointer; transition: all 0.2s;
+        }
+        .track-item:active { background: #ff0000; border-color: #ff0000; transform: scale(0.98); }
+        .track-num { 
+            width: 40px; height: 40px; background: #330000; 
+            border-radius: 50%; display: flex; align-items: center; 
+            justify-content: center; margin-right: 15px; font-weight: bold;
+            color: #ff0000;
+        }
+        .track-info { flex: 1; }
+        .track-name { font-size: 16px; font-weight: bold; }
+        .track-artist { font-size: 12px; color: #999; margin-top: 3px; }
+        .track-duration { color: #666; font-size: 12px; }
+        
+        .add-bar {
+            padding: 15px; background: #1a0000; border-top: 1px solid #330000;
+        }
+        .add-btn {
+            background: #cc0000; color: white; border: none;
+            padding: 15px; width: 100%; border-radius: 10px;
+            font-size: 16px; cursor: pointer; font-weight: bold;
+        }
+        .add-btn:active { background: #ff0000; }
+        
+        /* Экран плеера */
+        #playerScreen { background: linear-gradient(to bottom, #1a0000, #000); }
+        .player-container {
+            display: flex; flex-direction: column; height: 100%;
+            padding: 20px; align-items: center; justify-content: center;
+        }
+        
+        .back-btn {
+            position: absolute; top: 20px; left: 20px;
+            background: rgba(255,0,0,0.2); color: #ff0000; border: 1px solid #ff0000;
+            padding: 10px 20px; border-radius: 25px; font-size: 16px; cursor: pointer;
+            z-index: 10;
+        }
+        .back-btn:active { background: #ff0000; color: white; }
+        
+        .cover-art {
+            width: 280px; height: 280px; background: linear-gradient(135deg, #cc0000, #330000);
+            border-radius: 20px; display: flex; align-items: center; 
+            justify-content: center; font-size: 100px; margin-bottom: 30px;
+            box-shadow: 0 20px 60px rgba(255,0,0,0.3); border: 3px solid #ff0000;
+        }
+        
+        .song-title { font-size: 22px; font-weight: bold; text-align: center; margin-bottom: 5px; }
+        .song-artist { font-size: 14px; color: #999; text-align: center; margin-bottom: 30px; }
+        
+        .progress-container { width: 100%; margin-bottom: 10px; }
+        .progress-bar {
+            width: 100%; height: 4px; background: #330000;
+            border-radius: 2px; cursor: pointer; position: relative;
+        }
+        .progress-fill {
+            height: 100%; background: #ff0000; border-radius: 2px;
+            width: 0%; transition: width 0.1s;
+        }
+        .progress-thumb {
+            width: 15px; height: 15px; background: #ff0000;
+            border-radius: 50%; position: absolute; top: -5px;
+            left: 0%; transform: translateX(-50%); box-shadow: 0 0 10px #ff0000;
+        }
+        
+        .time-row {
+            display: flex; justify-content: space-between;
+            width: 100%; font-size: 12px; color: #666; margin-bottom: 30px;
+        }
+        
+        .controls-row {
+            display: flex; align-items: center; justify-content: center;
+            gap: 30px; width: 100%;
+        }
+        .ctrl-btn {
+            background: none; border: none; color: white;
+            font-size: 30px; cursor: pointer; width: 60px; height: 60px;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .ctrl-btn:active { color: #ff0000; transform: scale(0.9); }
+        
+        .play-btn {
+            width: 80px; height: 80px; background: #ff0000;
+            border: none; border-radius: 50%; color: white;
+            font-size: 35px; cursor: pointer; display: flex;
+            align-items: center; justify-content: center;
+            box-shadow: 0 0 30px rgba(255,0,0,0.5);
+        }
+        .play-btn:active { transform: scale(0.95); background: #cc0000; }
+        
+        .volume-row {
+            display: flex; align-items: center; gap: 10px;
+            width: 100%; margin-top: 30px;
+        }
+        .volume-row span { font-size: 20px; }
+        .volume-slider {
+            flex: 1; height: 4px; background: #330000;
+            border-radius: 2px; -webkit-appearance: none;
+            accent-color: #ff0000;
+        }
+        
+        input[type="file"] { display: none; }
+    </style>
+</head>
+<body>
+
+    <!-- Экран списка -->
+    <div class="screen active" id="listScreen">
+        <div class="list-header">
+            <h1>🎵 мся музик</h1>
+            <p>kramzeklow beton</p>
+        </div>
+        <div class="track-list" id="trackList">
+            <div style="text-align:center; color:#555; padding:50px;">
+                <div style="font-size:60px;">🎧</div>
+                <p style="margin-top:15px;">Нет треков</p>
+                <p style="font-size:12px;">Нажмите кнопку ниже</p>
+            </div>
+        </div>
+        <div class="add-bar">
+            <button class="add-btn" onclick="document.getElementById('fileInput').click()">
+                📁 Добавить музыку
+            </button>
+        </div>
+    </div>
+
+    <!-- Экран плеера -->
+    <div class="screen" id="playerScreen">
+        <button class="back-btn" onclick="goBack()">← Назад</button>
+        <div class="player-container">
+            <div class="cover-art" id="coverArt">♪</div>
+            <div class="song-title" id="playerTitle">Нет трека</div>
+            <div class="song-artist" id="playerArtist">Неизвестный исполнитель</div>
+            
+            <div class="progress-container" id="progressContainer">
+                <div class="progress-bar" onclick="seekAudio(event)">
+                    <div class="progress-fill" id="progressFill"></div>
+                    <div class="progress-thumb" id="progressThumb"></div>
+                </div>
+            </div>
+            <div class="time-row">
+                <span id="currentTime">0:00</span>
+                <span id="totalTime">0:00</span>
+            </div>
+            
+            <div class="controls-row">
+                <button class="ctrl-btn" onclick="prevTrack()">⏮</button>
+                <button class="play-btn" id="playBtn" onclick="togglePlay()">▶</button>
+                <button class="ctrl-btn" onclick="nextTrack()">⏭</button>
+            </div>
+            
+            <div class="volume-row">
+                <span>🔈</span>
+                <input type="range" class="volume-slider" id="volumeSlider" 
+                       min="0" max="100" value="70" oninput="changeVolume(this.value)">
+                <span>🔊</span>
+            </div>
+        </div>
+    </div>
+
+    <input type="file" id="fileInput" accept="audio/*" multiple onchange="addTracks(this)">
+
+    <script>
+        let tracks = [];
+        let currentIndex = -1;
+        let audio = new Audio();
+        let isPlaying = false;
+
+        // Загрузка сохраненных треков
+        try {
+            let saved = localStorage.getItem('msy_tracks_data');
+            if (saved) {
+                tracks = JSON.parse(saved);
+                renderList();
+            }
+        } catch(e) {}
+
+        function addTracks(input) {
+            for (let file of input.files) {
+                let url = URL.createObjectURL(file);
+                let name = file.name.replace(/\.[^/.]+$/, "");
+                tracks.push({ 
+                    name: name, 
+                    url: url,
+                    artist: "Неизвестный исполнитель",
+                    duration: "0:00"
+                });
+            }
+            
+            // Определяем длительность
+            tracks.forEach((track, i) => {
+                let tempAudio = new Audio(track.url);
+                tempAudio.onloadedmetadata = function() {
+                    track.duration = formatTime(tempAudio.duration);
+                    if (i === tracks.length - 1) {
+                        saveTracks();
+                        renderList();
+                    }
+                };
+            });
+            
+            input.value = '';
+        }
+
+        function saveTracks() {
+            try {
+                localStorage.setItem('msy_tracks_data', JSON.stringify(tracks));
+            } catch(e) {}
+        }
+
+        function renderList() {
+            let list = document.getElementById('trackList');
+            if (tracks.length === 0) {
+                list.innerHTML = `
+                    <div style="text-align:center; color:#555; padding:50px;">
+                        <div style="font-size:60px;">🎧</div>
+                        <p style="margin-top:15px;">Нет треков</p>
+                    </div>`;
+                return;
+            }
+            
+            list.innerHTML = tracks.map((track, i) => `
+                <div class="track-item" onclick="openPlayer(${i})">
+                    <div class="track-num">${i + 1}</div>
+                    <div class="track-info">
+                        <div class="track-name">${track.name}</div>
+                        <div class="track-artist">${track.artist}</div>
+                    </div>
+                    <div class="track-duration">${track.duration}</div>
+                </div>
+            `).join('');
+        }
+
+        function openPlayer(index) {
+            currentIndex = index;
+            document.getElementById('listScreen').classList.remove('active');
+            document.getElementById('playerScreen').classList.add('active');
+            
+            audio.src = tracks[index].url;
+            audio.play();
+            isPlaying = true;
+            
+            document.getElementById('playerTitle').textContent = tracks[index].name;
+            document.getElementById('playerArtist').textContent = tracks[index].artist;
+            document.getElementById('playBtn').textContent = '⏸';
+            document.getElementById('coverArt').textContent = '🎵';
+        }
+
+        function goBack() {
+            document.getElementById('playerScreen').classList.remove('active');
+            document.getElementById('listScreen').classList.add('active');
+        }
+
+        function togglePlay() {
+            if (isPlaying) {
+                audio.pause();
+                document.getElementById('playBtn').textContent = '▶';
+            } else {
+                audio.play();
+                document.getElementById('playBtn').textContent = '⏸';
+            }
+            isPlaying = !isPlaying;
+        }
+
+        function prevTrack() {
+            if (currentIndex > 0) openPlayer(currentIndex - 1);
+        }
+
+        function nextTrack() {
+            if (currentIndex < tracks.length - 1) openPlayer(currentIndex + 1);
+            else {
+                audio.pause();
+                isPlaying = false;
+                document.getElementById('playBtn').textContent = '▶';
+                document.getElementById('progressFill').style.width = '0%';
+                document.getElementById('progressThumb').style.left = '0%';
+                document.getElementById('currentTime').textContent = '0:00';
+            }
+        }
+
+        function seekAudio(e) {
+            let bar = document.getElementById('progressContainer');
+            let rect = bar.getBoundingClientRect();
+            let percent = (e.clientX - rect.left) / rect.width;
+            audio.currentTime = percent * audio.duration;
+        }
+
+        function changeVolume(val) {
+            audio.volume = val / 100;
+        }
+
+        audio.ontimeupdate = function() {
+            let percent = (audio.currentTime / audio.duration) * 100 || 0;
+            document.getElementById('progressFill').style.width = percent + '%';
+            document.getElementById('progressThumb').style.left = percent + '%';
+            document.getElementById('currentTime').textContent = formatTime(audio.currentTime);
+        };
+
+        audio.onloadedmetadata = function() {
+            document.getElementById('totalTime').textContent = formatTime(audio.duration);
+        };
+
+        audio.onended = function() {
+            nextTrack();
+        };
+
+        function formatTime(sec) {
+            if (isNaN(sec)) return '0:00';
+            let m = Math.floor(sec / 60);
+            let s = Math.floor(sec % 60);
+            return m + ':' + (s < 10 ? '0' : '') + s;
+        }
+    </script>
+</body>
+</html>
